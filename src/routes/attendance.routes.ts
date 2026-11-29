@@ -20,4 +20,7 @@ router.post(
   AttendanceController.scan
 );
 
+// Reset attendance records (for testing & demo presentation)
+router.post("/reset", AttendanceController.reset);
+
 export default router;

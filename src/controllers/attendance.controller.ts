@@ -1,4 +1,4 @@
-import { Response, NextFunction } from "express";
+import { Request, Response, NextFunction } from "express";
 import { StaffAuthenticatedRequest } from "../middleware/auth";
 import { AttendanceService } from "../services/attendance.service";
 
@@ -18,6 +18,7 @@ export class AttendanceController {
         res.status(result.statusCode).json({
           success: false,
           message: result.message,
+          data: result.data,
         });
         return;
       }
@@ -26,6 +27,22 @@ export class AttendanceController {
         success: true,
         message: result.message,
         data: result.data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Resets all attendance records for demo / presentation reset.
+   */
+  static async reset(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await AttendanceService.resetAttendance();
+      res.json({
+        success: true,
+        message: `Attendance cleared. Reset ${result.deletedCount} records. Ready for fresh scans.`,
+        data: result,
       });
     } catch (error) {
       next(error);

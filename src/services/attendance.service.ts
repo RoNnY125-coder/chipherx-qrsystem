@@ -50,6 +50,12 @@ export class AttendanceService {
         success: false,
         statusCode: 409,
         message: "Attendance has already been registered.",
+        data: {
+          participantName: participant.name,
+          teamName: participant.team.teamName,
+          attendanceStatus: "PRESENT",
+          scannedAt: participant.attendance.scannedAt,
+        },
       };
     }
 
@@ -89,6 +95,16 @@ export class AttendanceService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Resets all attendance records for demo / testing purposes.
+   */
+  static async resetAttendance() {
+    const deleted = await prisma.attendance.deleteMany({});
+    return {
+      deletedCount: deleted.count,
+    };
   }
 
   /**

@@ -3,6 +3,7 @@ import cors, { CorsOptions } from "cors";
 import dotenv from "dotenv";
 import adminRoutes from "./routes/admin.routes";
 import attendanceRoutes from "./routes/attendance.routes";
+import participantRoutes from "./routes/participant.routes";
 import { errorHandler } from "./middleware/errorHandler";
 
 dotenv.config();
@@ -47,6 +48,12 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 app.use(express.text({ type: ["text/csv", "text/plain"], limit: "5mb" }));
 
+// Request logging for live monitoring
+app.use((req, _res, next) => {
+  console.log(`[BACKEND] ${req.method} ${req.originalUrl} - ${new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}`);
+  next();
+});
+
 // -----------------------------------------------------------------------------
 // Base Health Route
 // -----------------------------------------------------------------------------
@@ -70,6 +77,7 @@ app.get("/", (_req, res) => {
 // -----------------------------------------------------------------------------
 app.use("/api/admin", adminRoutes);
 app.use("/api/attendance", attendanceRoutes);
+app.use("/api/participants", participantRoutes);
 
 // -----------------------------------------------------------------------------
 // Centralized Error Handling

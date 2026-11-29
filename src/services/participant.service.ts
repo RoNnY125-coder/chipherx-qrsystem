@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { hashQrToken } from "../utils/token";
 
 export interface CsvParticipantRow {
   name: string;
@@ -204,5 +205,130 @@ export class ParticipantService {
       ...participant,
       attendanceStatus: participant.attendance ? "PRESENT" : "ABSENT",
     };
+  }
+
+  /**
+   * Retrieves participant details by email address.
+   */
+  static async getParticipantByEmail(email: string) {
+    const participant = await prisma.participant.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        externalUserId: true,
+        createdAt: true,
+        team: {
+          select: {
+            id: true,
+            teamName: true,
+          },
+        },
+        attendance: {
+          select: {
+            id: true,
+            scannedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!participant) {
+      const error: any = new Error(`Participant with email "${email}" was not found.`);
+      error.statusCode = 404;
+      throw error;
+    }
+
+    return {
+      id: participant.id,
+      name: participant.name,
+      email: participant.email,
+      externalUserId: participant.externalUserId,
+      teamId: participant.team.id,
+      teamName: participant.team.teamName,
+      attendanceStatus: participant.attendance ? "PRESENT" : "ABSENT",
+      scannedAt: participant.attendance?.scannedAt || null,
+    };
+  }
+
+  /**
+   * Look up participant details using their QR token without marking attendance.
+   */
+  static async getParticipantByQrToken(qrToken: string) {
+    const tokenHash = hashQrToken(qrToken);
+    const participant = await prisma.participant.findUnique({
+      where: { qrTokenHash: tokenHash },
+      include: {
+        team: true,
+        attendance: true,
+      },
+    });
+
+    if (!participant) {
+      const error: any = new Error("Invalid QR code.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    return {
+      id: participant.id,
+      name: participant.name,
+      email: participant.email,
+      externalUserId: participant.externalUserId,
+      teamId: participant.team.id,
+      teamName: participant.team.teamName,
+      attendanceStatus: participant.attendance ? "PRESENT" : "ABSENT",
+      scannedAt: participant.attendance?.scannedAt || null,
+    };
+  }
+
+  /**
+   * Search / list participants.
+   */
+  static async listParticipants(query?: { search?: string; teamName?: string }) {
+    const where: any = {};
+    if (query?.teamName) {
+      where.team = { teamName: { contains: query.teamName, mode: "insensitive" } };
+    }
+    if (query?.search) {
+      where.OR = [
+        { name: { contains: query.search, mode: "insensitive" } },
+        { email: { contains: query.search, mode: "insensitive" } },
+      ];
+    }
+
+    const participants = await prisma.participant.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        externalUserId: true,
+        team: {
+          select: {
+            id: true,
+            teamName: true,
+          },
+        },
+        attendance: {
+          select: {
+            scannedAt: true,
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+      take: 50,
+    });
+
+    return participants.map((p) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      externalUserId: p.externalUserId,
+      teamName: p.team.teamName,
+      attendanceStatus: p.attendance ? "PRESENT" : "ABSENT",
+      scannedAt: p.attendance?.scannedAt || null,
+    }));
   }
 }
