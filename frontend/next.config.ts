@@ -6,12 +6,13 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
-  // Proxy API calls to the Express backend in development
+  // Proxy API calls to the Express backend (uses BACKEND_URL on Vercel, localhost:5000 locally)
   async rewrites() {
+    const backendUrl = (process.env.BACKEND_URL || "http://localhost:5000").replace(/\/+$/, "");
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:5000/api/:path*",
+        destination: `${backendUrl}/api/:path*`,
       },
     ];
   },

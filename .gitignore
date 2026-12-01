@@ -28,3 +28,4 @@ Thumbs.db
 sample_*.png
 mock_participants.csv
 run_full_simulation.js
+qr_codes/

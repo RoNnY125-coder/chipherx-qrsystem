@@ -10,8 +10,8 @@ dotenv.config();
 
 const app = express();
 
-// Trust reverse proxy if running behind one (e.g. Nginx, Cloudflare, Render, Railway)
-if (process.env.NODE_ENV === "production") {
+// Trust reverse proxy if running behind one (e.g. Vercel, Nginx, Cloudflare, Render, Railway)
+if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
   app.set("trust proxy", 1);
 }
 
@@ -86,7 +86,7 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-if (process.env.NODE_ENV !== "test") {
+if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`Treasure Hunt Attendance QR Backend running on port ${PORT}`);
   });

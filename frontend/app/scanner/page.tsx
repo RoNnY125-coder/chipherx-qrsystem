@@ -86,19 +86,24 @@ export default function Scanner() {
       const scanner = new Html5Qrcode("qr-reader");
       scannerRef.current = scanner;
 
-      await scanner.start(
-        { facingMode: "environment" },
-        {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-        },
-        async (decodedText) => {
-          await scanner.stop().catch(console.error);
-          setScanning(false);
-          await sendToBackend(decodedText);
-        },
-        () => {}
-      );
+      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+      const onSuccess = async (decodedText: string) => {
+        await scanner.stop().catch(console.error);
+        setScanning(false);
+        await sendToBackend(decodedText);
+      };
+
+      try {
+        await scanner.start({ facingMode: "environment" }, config, onSuccess, () => {});
+      } catch {
+        // Fallback to front/laptop camera or first available camera device
+        const cameras = await Html5Qrcode.getCameras().catch(() => []);
+        if (cameras.length > 0) {
+          await scanner.start(cameras[0].id, config, onSuccess, () => {});
+        } else {
+          await scanner.start({ facingMode: "user" }, config, onSuccess, () => {});
+        }
+      }
 
       setStatus("Camera active — point at the participant's QR code");
     } catch (err) {
@@ -106,8 +111,35 @@ export default function Scanner() {
       setScanning(false);
       setStatus("");
       setError(
-        err instanceof Error ? err.message : "Unable to start camera. Check camera permissions."
+        err instanceof Error
+          ? `${err.message} — Try closing other apps using the camera, or use "Upload QR Image" below.`
+          : "Unable to start camera. Check camera permissions or use Upload QR Image."
       );
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setError("");
+    setScanResult(null);
+    setStatus("Reading QR image...");
+
+    try {
+      if (scanning && scannerRef.current) {
+        await scannerRef.current.stop().catch(console.error);
+        setScanning(false);
+      }
+      const scanner = new Html5Qrcode("qr-reader");
+      const decodedText = await scanner.scanFile(file, false);
+      await sendToBackend(decodedText);
+    } catch (err) {
+      console.error("QR file scan error:", err);
+      setStatus("");
+      setError("Could not read a valid QR code from that image.");
+    } finally {
+      e.target.value = "";
     }
   };
 
@@ -163,12 +195,23 @@ export default function Scanner() {
         {/* Primary Controls */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           {!scanning && !scanResult && (
-            <button
-              onClick={startCamera}
-              className="rounded-xl bg-cyan-400 px-8 py-3.5 text-base font-bold text-black shadow-lg shadow-cyan-400/20 transition hover:bg-cyan-300"
-            >
-              📷 Start Camera Scanner
-            </button>
+            <>
+              <button
+                onClick={startCamera}
+                className="rounded-xl bg-cyan-400 px-8 py-3.5 text-base font-bold text-black shadow-lg shadow-cyan-400/20 transition hover:bg-cyan-300"
+              >
+                📷 Start Camera Scanner
+              </button>
+              <label className="cursor-pointer rounded-xl border border-cyan-400/50 bg-cyan-400/10 px-6 py-3.5 text-base font-bold text-cyan-300 transition hover:bg-cyan-400/20">
+                📁 Scan QR Image File
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </>
           )}
 
           {scanning && (
