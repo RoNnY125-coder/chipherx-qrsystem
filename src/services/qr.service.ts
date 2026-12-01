@@ -3,8 +3,8 @@ import { Response } from "express";
 import { prisma } from "../config/prisma";
 import { generateQrToken, hashQrToken, encryptToken, decryptToken } from "../utils/token";
 
-// Archiver v8 uses named class exports instead of a factory function
-const { ZipArchive } = require("archiver");
+// Use true dynamic ESM import so CommonJS compilation doesn't rewrite it to require() on Node 20
+const importArchiver = () => new Function('return import("archiver")')() as Promise<{ ZipArchive: any }>;
 
 export interface QrGenerationResult {
   totalParticipants: number;
@@ -118,6 +118,8 @@ export class QrService {
       error.statusCode = 404;
       throw error;
     }
+
+    const { ZipArchive } = await importArchiver();
 
     return new Promise<void>((resolve, reject) => {
       res.status(200);
