@@ -3,9 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Html5Qrcode } from "html5-qrcode";
-
-// Relative URL routes through Next.js proxy to backend port 5000
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+import { apiFetch } from "../lib/api";
 
 interface ScanResult {
   participantName: string;
@@ -33,18 +31,23 @@ export default function Scanner() {
     setScanResult(null);
 
     try {
-      const res = await fetch(`${API_BASE}/api/attendance/scan`, {
+      const result = await apiFetch<{ success: boolean; data?: ScanResult; message?: string }>("/api/attendance/scan", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
           "x-staff-id": "gate_volunteer",
         },
         body: JSON.stringify({ qrToken: qrToken.trim() }),
       });
 
-      const data = await res.json();
+      if (!result.ok && result.status !== 409) {
+        setError(result.error.status === 0 ? "Cannot reach server. Please try again." : result.error.message);
+        setStatus("");
+        return;
+      }
+      const data: { success?: boolean; data?: ScanResult; message?: string } =
+        (result.ok ? result.data : result.payload) ?? {};
 
-      if (res.ok && data.success) {
+      if (result.ok && data.success && data.data) {
         // Fresh successful attendance registration
         setScanResult({
           participantName: data.data.participantName,
@@ -54,7 +57,7 @@ export default function Scanner() {
           isDuplicate: false,
         });
         setStatus("");
-      } else if (res.status === 409 && data.data) {
+      } else if (!result.ok && result.status === 409 && data?.data) {
         // Attendance was already registered earlier
         setScanResult({
           participantName: data.data.participantName,
@@ -69,7 +72,7 @@ export default function Scanner() {
         setStatus("");
       }
     } catch {
-      setError("Could not connect to the backend server. Please verify backend is running on port 5000.");
+      setError("Cannot reach server. Please try again.");
       setStatus("");
     } finally {
       setSending(false);
@@ -162,18 +165,22 @@ export default function Scanner() {
   const handleResetAttendance = async () => {
     try {
       setStatus("Resetting attendance in database...");
-      const res = await fetch(`${API_BASE}/api/attendance/reset`, {
+      const result = await apiFetch<{ success: boolean; message?: string }>("/api/attendance/reset", {
         method: "POST",
+        headers: { "x-staff-id": "gate_volunteer" },
       });
-      const data = await res.json();
       setStatus("");
-      setResetMessage(data.message || "Attendance reset successfully!");
-      setScanResult(null);
-      setError("");
-      setTimeout(() => setResetMessage(""), 4000);
+      if (!result.ok) {
+        setError(result.error.status === 403 ? "Reset is disabled on this server." : result.error.message);
+      } else {
+        setResetMessage(result.data.message || "Attendance reset successfully!");
+        setScanResult(null);
+        setError("");
+        setTimeout(() => setResetMessage(""), 4000);
+      }
     } catch {
       setStatus("");
-      setError("Failed to reset attendance.");
+      setError("Cannot reach server. Please try again.");
     }
   };
 

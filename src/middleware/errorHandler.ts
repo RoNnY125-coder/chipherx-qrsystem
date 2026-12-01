@@ -12,6 +12,11 @@ export function errorHandler(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   next: NextFunction
 ): void {
+  if (err.message === "Origin not allowed") {
+    res.status(403).json({ success: false, message: "Origin not allowed" });
+    return;
+  }
+
   // Handle Prisma Known Request Errors
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002") {

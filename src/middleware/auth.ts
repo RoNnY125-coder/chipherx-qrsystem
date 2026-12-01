@@ -9,6 +9,9 @@ export interface StaffAuthenticatedRequest extends Request {
   staff?: AuthenticatedStaff;
 }
 
+// In production, configuring INTEGRATION_SHARED_SECRET or STAFF_JWT_SECRET makes
+// x-staff-id alone insufficient; the current browser scanner sends only x-staff-id and will receive 401.
+
 /**
  * Staff Identity Verification Middleware for Attendance Scanning.
  *

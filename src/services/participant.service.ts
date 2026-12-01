@@ -214,20 +214,15 @@ export class ParticipantService {
     const participant = await prisma.participant.findUnique({
       where: { email },
       select: {
-        id: true,
         name: true,
         email: true,
-        externalUserId: true,
-        createdAt: true,
         team: {
           select: {
-            id: true,
             teamName: true,
           },
         },
         attendance: {
           select: {
-            id: true,
             scannedAt: true,
           },
         },
@@ -241,11 +236,8 @@ export class ParticipantService {
     }
 
     return {
-      id: participant.id,
       name: participant.name,
       email: participant.email,
-      externalUserId: participant.externalUserId,
-      teamId: participant.team.id,
       teamName: participant.team.teamName,
       attendanceStatus: participant.attendance ? "PRESENT" : "ABSENT",
       scannedAt: participant.attendance?.scannedAt || null,
@@ -259,9 +251,10 @@ export class ParticipantService {
     const tokenHash = hashQrToken(qrToken);
     const participant = await prisma.participant.findUnique({
       where: { qrTokenHash: tokenHash },
-      include: {
-        team: true,
-        attendance: true,
+      select: {
+        name: true,
+        team: { select: { teamName: true } },
+        attendance: { select: { scannedAt: true } },
       },
     });
 
@@ -272,11 +265,7 @@ export class ParticipantService {
     }
 
     return {
-      id: participant.id,
       name: participant.name,
-      email: participant.email,
-      externalUserId: participant.externalUserId,
-      teamId: participant.team.id,
       teamName: participant.team.teamName,
       attendanceStatus: participant.attendance ? "PRESENT" : "ABSENT",
       scannedAt: participant.attendance?.scannedAt || null,
