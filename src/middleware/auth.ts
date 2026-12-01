@@ -83,8 +83,15 @@ export function staffAuth(
     }
   }
 
-  // 3. Development testing fallback
-  if (process.env.NODE_ENV !== "production" && typeof staffIdHeader === "string" && staffIdHeader.trim()) {
+  // 3. Fallback when neither INTEGRATION_SHARED_SECRET nor STAFF_JWT_SECRET is configured
+  const hasStrictAuthConfigured = Boolean(
+    process.env.INTEGRATION_SHARED_SECRET || process.env.STAFF_JWT_SECRET
+  );
+  if (
+    (!hasStrictAuthConfigured || process.env.NODE_ENV !== "production") &&
+    typeof staffIdHeader === "string" &&
+    staffIdHeader.trim()
+  ) {
     req.staff = { userId: staffIdHeader.trim(), role: "staff" };
     next();
     return;

@@ -1,6 +1,11 @@
 {
   "version": 2,
   "buildCommand": "npm run build",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{dist/**,node_modules/.prisma/**,node_modules/@prisma/client/**}"
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",
