@@ -215,3 +215,30 @@ Independent, security-hardened backend service for the **Treasure Hunt Event Att
    npm run build
    npm start
    ```
+
+## 6. Deployment (Vercel)
+
+Deploy this repository as two Vercel projects:
+
+| Project | Root Directory | Build Command |
+|---|---|---|
+| Backend | Repository root | `npm run build` |
+| Frontend | `frontend` | `npm run build` (Vercel's Next.js default) |
+
+Set the following environment variables in the matching Vercel project. Use the Supabase transaction pooler URL for `DATABASE_URL`, including `?pgbouncer=true`.
+
+| Project | Environment variables |
+|---|---|
+| Backend | `DATABASE_URL`, `DIRECT_URL`, `ADMIN_API_KEY`, `QR_ENCRYPTION_KEY`, `FRONTEND_URL=https://chipherx-qrsystem.vercel.app`, `ALLOW_DEMO_RESET` (optional; set to `true` only for demos) |
+| Frontend | `BACKEND_URL=https://chipherx-qrsystem-backend.vercel.app` |
+
+`BACKEND_URL` and `NEXT_PUBLIC_*` variables are baked in at build time. Changing them requires a **redeploy**.
+
+### Post-deploy verification
+
+1. `GET <backend>/api/health` returns `{"success":true,"db":"ok"}`.
+2. `GET <frontend>/api/health` returns the same response, confirming the frontend proxy.
+3. Complete a scanner scan from the deployed frontend.
+4. `POST <frontend>/api/attendance/reset` returns 403 when `ALLOW_DEMO_RESET` is not set.
+
+The current browser scanner sends only `x-staff-id`. In production, setting `INTEGRATION_SHARED_SECRET` or `STAFF_JWT_SECRET` makes that request receive 401; update the scanner integration to send the configured credential before enabling either setting.

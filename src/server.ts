@@ -5,6 +5,7 @@ import adminRoutes from "./routes/admin.routes";
 import attendanceRoutes from "./routes/attendance.routes";
 import participantRoutes from "./routes/participant.routes";
 import { errorHandler } from "./middleware/errorHandler";
+import { prisma } from "./config/prisma";
 
 dotenv.config();
 
@@ -19,8 +20,12 @@ if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
 // CORS Configuration
 // -----------------------------------------------------------------------------
 const allowedOrigins = process.env.FRONTEND_URL
-  ? process.env.FRONTEND_URL.split(",").map((origin) => origin.trim())
+  ? process.env.FRONTEND_URL.split(",").map((origin) => origin.trim().replace(/\/+$/, "")).filter(Boolean)
   : ["http://localhost:3000", "http://localhost:5173"];
+
+if ((process.env.NODE_ENV === "production" || process.env.VERCEL) && !process.env.FRONTEND_URL?.trim()) {
+  console.warn("FRONTEND_URL is unset in production; browser origins will not be allowed by CORS.");
+}
 
 const corsOptions: CorsOptions = {
   origin: (origin, callback) => {
@@ -30,7 +35,7 @@ const corsOptions: CorsOptions = {
     if (allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error(`Origin ${origin} is not permitted by CORS policy.`));
+      callback(new Error("Origin not allowed"));
     }
   },
   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
@@ -70,6 +75,15 @@ app.get("/", (_req, res) => {
       "attendance_reporting",
     ],
   });
+});
+
+app.get("/api/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ success: true, db: "ok" });
+  } catch {
+    res.status(503).json({ success: false, db: "unreachable" });
+  }
 });
 
 // -----------------------------------------------------------------------------

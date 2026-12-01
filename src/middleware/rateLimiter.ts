@@ -59,3 +59,21 @@ export const adminRateLimiter = rateLimit({
     message: "Too many administrative requests. Access temporarily throttled.",
   },
 });
+
+/** Limit attempts that can enumerate participant identities or QR tokens. */
+export const participantLookupRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many participant lookups. Please try again later." },
+});
+
+/** Restrict destructive attendance reset attempts. */
+export const attendanceResetRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many reset attempts. Please try again later." },
+});

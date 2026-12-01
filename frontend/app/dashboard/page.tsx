@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { apiFetch } from "../lib/api";
 
 interface ParticipantInfo {
   name: string;
@@ -19,63 +20,41 @@ const checkpoints = [
 
 export default function Dashboard() {
   const [participant, setParticipant] = useState<ParticipantInfo | null>(null);
-  const [participantsList, setParticipantsList] = useState<ParticipantInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    // Check URL or localStorage on mount
     const params = new URLSearchParams(window.location.search);
-    const emailParam = params.get("email");
-    const nameParam = params.get("name");
-    const teamParam = params.get("team");
-
-    if (nameParam && teamParam) {
-      const info = { name: nameParam, teamName: teamParam };
-      localStorage.setItem("cipherx_participant", JSON.stringify(info));
-      queueMicrotask(() => setParticipant(info));
-    } else {
-      const saved = localStorage.getItem("cipherx_participant");
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          queueMicrotask(() => setParticipant(parsed));
-        } catch (e) {
-          console.error(e);
-        }
+    const saved = localStorage.getItem("cipherx_participant");
+    let savedEmail: string | null = null;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved) as ParticipantInfo;
+        savedEmail = typeof parsed.email === "string" ? parsed.email : null;
+      } catch {
+        localStorage.removeItem("cipherx_participant");
       }
     }
-
-    // Fetch list of real participants from backend
-    fetch("/api/participants")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.data)) {
-          const list: ParticipantInfo[] = data.data;
-          setParticipantsList(list);
-
-          if (emailParam) {
-            const matched = list.find(
-              (p) => p.email?.toLowerCase() === emailParam.toLowerCase()
-            );
-            if (matched) {
-              setParticipant(matched);
-              localStorage.setItem("cipherx_participant", JSON.stringify(matched));
-            }
-          } else if (!localStorage.getItem("cipherx_participant") && list.length > 0) {
-            setParticipant(list[0]);
-          }
-        }
-      })
-      .catch((err) => console.error("Could not fetch participants:", err));
-  }, []);
-
-  const handleSelectParticipant = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const selectedEmail = e.target.value;
-    const selected = participantsList.find((p) => p.email === selectedEmail);
-    if (selected) {
-      setParticipant(selected);
-      localStorage.setItem("cipherx_participant", JSON.stringify(selected));
+    const email = params.get("email") || savedEmail;
+    if (!email) {
+      setError("No participant found, please register.");
+      setLoading(false);
+      return;
     }
-  };
+
+    apiFetch<{ success: boolean; data: ParticipantInfo }>(`/api/participants/by-email/${encodeURIComponent(email)}`)
+      .then((result) => {
+        if (!result.ok) {
+          if (result.error.status === 404) setError("No participant found, please register.");
+          else setError(result.error.status === 0 ? "Cannot reach server. Please try again." : result.error.message);
+          return;
+        }
+        setParticipant(result.data.data);
+        localStorage.setItem("cipherx_participant", JSON.stringify(result.data.data));
+      })
+      .catch(() => setError("Cannot reach server. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <main className="min-h-screen bg-[#080b18] p-6 text-white md:p-10">
@@ -99,28 +78,14 @@ export default function Dashboard() {
           <div>
             <p className="text-xs text-gray-400">ACTIVE PARTICIPANT VIEW</p>
             <p className="text-sm font-bold text-white">
-              {participant ? participant.name : "Loading..."}
+              {loading ? "Loading..." : participant?.name || "No participant found"}
             </p>
           </div>
         </div>
 
-        {participantsList.length > 0 && (
-          <div className="flex items-center gap-2">
-            <label className="text-xs text-gray-400">Switch Participant:</label>
-            <select
-              value={participant?.email || ""}
-              onChange={handleSelectParticipant}
-              className="rounded-lg border border-white/20 bg-black/50 px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-400"
-            >
-              {participantsList.map((p) => (
-                <option key={p.email || p.name} value={p.email} className="bg-[#111629]">
-                  {p.name} ({p.teamName})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       </div>
+
+      {error && <p role="alert" className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>}
 
       {/* Welcome & Team Banner */}
       <section className="mt-8 rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/40 via-transparent to-transparent p-8">
@@ -132,12 +97,12 @@ export default function Dashboard() {
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-4">
           <div>
             <h2 className="text-3xl font-extrabold text-white md:text-4xl">
-              Welcome, <span className="text-cyan-300">{participant?.name || "Participant"}</span>!
+              {participant ? <>Welcome, <span className="text-cyan-300">{participant.name}</span>!</> : "Participant Dashboard"}
             </h2>
             <p className="mt-2 text-lg font-semibold text-gray-300">
               Team:{" "}
               <span className="rounded-lg bg-cyan-400/20 px-3 py-1 text-cyan-300 font-bold border border-cyan-400/30">
-                🛡️ {participant?.teamName || "Team Alpha"}
+                🛡️ {participant?.teamName || "—"}
               </span>
             </p>
           </div>
